@@ -404,6 +404,12 @@ namespace NoxtiCord
             Directory.CreateDirectory(Paths.SettingsDir);
             Directory.CreateDirectory(Paths.ThemesDir);
 
+            // 0. anciens parametres (version Electron) : settings/ et themes/
+            //    repris tels quels, sans ecraser un fichier deja present.
+            int migrated = MigrateLegacySettings();
+            if (migrated > 0)
+                log("parametres anterieurs migres: " + migrated + " fichier(s)");
+
             // 1. le loader : embarqué dans l'exe (ou déjà présent à côté).
             Stream res = Assembly.GetExecutingAssembly().GetManifestResourceStream("noxticord.dll");
             if (res != null)
@@ -459,6 +465,36 @@ namespace NoxtiCord
             sb.Append("]}");
             File.WriteAllText(Paths.InstallJson, sb.ToString(), Encoding.UTF8);
             log("installe");
+        }
+
+        /// <summary>
+        /// Anciens paramètres (version Electron, %APPDATA%\Noxticord) repris
+        /// vers %LOCALAPPDATA%\Noxticord : settings/ et themes/ sont copiés
+        /// sans jamais écraser un fichier déjà présent. Retourne le nombre de
+        /// fichiers migrés.
+        /// </summary>
+        static int MigrateLegacySettings()
+        {
+            string legacy = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Noxticord");
+            if (!Directory.Exists(legacy)) return 0;
+            int n = 0;
+            foreach (string sub in new string[] { "settings", "themes" })
+            {
+                string src = Path.Combine(legacy, sub);
+                string dst = Path.Combine(Paths.NoxDir, sub);
+                if (!Directory.Exists(src)) continue;
+                foreach (string f in Directory.GetFiles(src))
+                {
+                    string name = Path.GetFileName(f);
+                    if (name.IndexOf(".bak", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    string target = Path.Combine(dst, name);
+                    if (File.Exists(target)) continue;
+                    try { File.Copy(f, target); n++; }
+                    catch { /* fichier verrouille : ignore */ }
+                }
+            }
+            return n;
         }
 
         public static void Uninstall(Action<string> log)

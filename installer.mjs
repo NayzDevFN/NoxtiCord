@@ -201,6 +201,28 @@ function killPhoenix() {
   spawnSync("powershell", ["-NoProfile", "-Command", ps], { stdio: "ignore", windowsHide: true });
 }
 
+// Migre les parametres de l'ancienne version (Electron, %APPDATA%\Noxticord)
+// vers le nouveau dossier (%LOCALAPPDATA%\Noxticord) : settings/ et themes/
+// sont conserves, les fichiers deja presents ne sont jamais ecrases.
+function migrateLegacySettings() {
+  const legacy = path.join(process.env.APPDATA || "", "Noxticord");
+  if (!fs.existsSync(legacy)) return 0;
+  let n = 0;
+  for (const sub of ["settings", "themes"]) {
+    const src = path.join(legacy, sub);
+    const dst = path.join(NOXTI_DIR, sub);
+    if (!fs.existsSync(src)) continue;
+    for (const f of fs.readdirSync(src)) {
+      if (/\.bak/i.test(f)) continue; // sauvegardes d'anciennes versions : non migrées
+      const target = path.join(dst, f);
+      if (fs.existsSync(target)) continue;
+      fs.copyFileSync(path.join(src, f), target);
+      n++;
+    }
+  }
+  return n;
+}
+
 function cmdInstall(opts) {
   const list = detectPhoenix();
   if (!list.length) noPhoenixError();
@@ -224,6 +246,9 @@ function cmdInstall(opts) {
   fs.copyFileSync(SRC_DLL, INSTALLED_DLL);
   fs.copyFileSync(SRC_EXE, INSTALLED_EXE);
   console.log("installe: " + NOXTI_DIR);
+
+  const migrated = migrateLegacySettings();
+  if (migrated) console.log("parametres anterieurs migres: " + migrated + " fichier(s) depuis %APPDATA%\\Noxticord");
 
   const lnk = shortcutPath();
   if (makeShortcut(lnk, INSTALLED_EXE)) console.log("raccourci: " + lnk);

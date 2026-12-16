@@ -120,6 +120,23 @@ function Install-Files {
     if (-not (Test-Path $Dll)) { Write-Error "echec: $Dll absent"; exit 1 }
     if (-not (Test-Path $Exe)) { Write-Error "echec: $Exe absent"; exit 1 }
     Write-Host "installe: $NoxDir"
+
+    # Anciens parametres (version Electron) : settings/ et themes/ sont
+    # repris tels quels, sans ecraser un fichier deja present.
+    $legacy = Join-Path $env:APPDATA "Noxticord"
+    if (Test-Path $legacy) {
+        $n = 0
+        foreach ($sub in "settings", "themes") {
+            $src = Join-Path $legacy $sub
+            $dst = Join-Path $NoxDir $sub
+            if (-not (Test-Path $src)) { continue }
+            Get-ChildItem $src -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch "\.bak" } | ForEach-Object {
+                $target = Join-Path $dst $_.Name
+                if (-not (Test-Path $target)) { Copy-Item $_.FullName $target; $script:n++ }
+            }
+        }
+        if ($n -gt 0) { Write-Host "parametres anterieurs migres: $n fichier(s) depuis $legacy" }
+    }
 }
 
 function New-Shortcut {
