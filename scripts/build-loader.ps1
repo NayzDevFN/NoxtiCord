@@ -54,7 +54,17 @@ if (-not $gcc -and $Target -like "*-pc-windows-gnu") {
 Write-Host "Build du loader ($Target)..."
 Push-Location $Loader
 try {
-    & $cargo build --release --target $Target
+    # cargo écrit sur stderr (warnings) : avec $ErrorActionPreference = Stop,
+    # une redirection 2>&1 du script ferait échouer l'appel. On relâche
+    # temporairement la politique d'erreur autour du natif.
+    $eap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $cargo build --release --target $Target 2>&1 |
+            ForEach-Object { Write-Host $_ }
+    } finally {
+        $ErrorActionPreference = $eap
+    }
     if ($LASTEXITCODE -ne 0) { throw "cargo build echoue (code $LASTEXITCODE)" }
 } finally {
     Pop-Location
