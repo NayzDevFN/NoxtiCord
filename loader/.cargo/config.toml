@@ -1,0 +1,4 @@
+# Cible GNU : auto-suffisante (les .a d'import viennent de rust-std),
+# aucun Visual Studio requis — seulement MinGW (gcc) pour l'étape de lien.
+[target.x86_64-pc-windows-gnu]
+linker = "gcc"

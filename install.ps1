@@ -1,8 +1,11 @@
-﻿# Noxtcord installer (PowerShell) — installe le payload et patche Discord
-# Usage: .\install.ps1 [-Relaunch] [-Branch stable|canary|ptb|dev] [-NoKill]
+﻿# NoxtiCord installer (PowerShell) — cible UNIQUE : Discord Phoenix
+# Usage: .\install.ps1 [-Relaunch] [-NoKill]
+#
+# Phoenix est un client natif RUST (pas d'Electron, pas d'app.asar) :
+# NoxtiCord s'y installe comme loader NATIF (noxticord.dll) injecte par le
+# lanceur noxtcord.exe. L'ancien patch de app.asar n'existe plus.
 param(
     [switch]$Relaunch,
-    [string]$Branch = "",
     [switch]$NoKill
 )
 $ErrorActionPreference = "Stop"
@@ -10,161 +13,151 @@ $ProgressPreference = "SilentlyContinue"
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 
 $Repo = "NayzDevFN/NoxtiCord"
-$ZipUrl = "https://codeload.github.com/$Repo/zip/refs/heads/main"
-$RawUrl = "https://raw.githubusercontent.com/$Repo/main/payload/"
+$RawUrl = "https://raw.githubusercontent.com/$Repo/main/"
 
-$PayloadFiles = @(
-    "patcher.js", "preload.js", "renderer.js", "renderer.css",
-    "browser.js", "browser.css", "extension.js", "extension.css",
-    "Noxticord.user.js", "Noxticord.user.css",
-    "noxticordDesktopMain.js", "noxticordDesktopPreload.js",
-    "noxticordDesktopRenderer.js", "noxticordDesktopRenderer.css",
-    "vendor/monaco/index.js", "vendor/monaco/index.css",
-    "vendor/monaco/codicon-LN6W7LCM.ttf",
-    "vendor/monaco/vs/editor/editor.worker.js",
-    "vendor/monaco/vs/language/css/css.worker.js"
-)
+$NoxDir    = Join-Path $env:LOCALAPPDATA "Noxticord"
+$Dll       = Join-Path $NoxDir "noxticord.dll"
+$Exe       = Join-Path $NoxDir "noxtcord.exe"
+$InstallJs = Join-Path $NoxDir "install.json"
+$Lnk       = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\NoxtiCord (Phoenix).lnk"
 
-$Dist = Join-Path $env:APPDATA "Noxticord\dist"
-$Patcher = Join-Path $Dist "patcher.js"
-$Apps = @(
-    @{ key = "stable"; dir = "Discord";       exe = "Discord.exe" },
-    @{ key = "canary"; dir = "DiscordCanary"; exe = "DiscordCanary.exe" },
-    @{ key = "ptb";    dir = "DiscordPTB";    exe = "DiscordPTB.exe" },
-    @{ key = "dev";    dir = "DiscordDevelopment"; exe = "DiscordDevelopment.exe" }
-)
+$Markers = @("discord-packaging.json", "discord_media.exe")
 
 function Invoke-Download([string]$Uri, [string]$OutFile) {
     Invoke-WebRequest -Uri $Uri -OutFile $OutFile -UseBasicParsing -TimeoutSec 180
-    # Fichier venu d'Internet : on retire le Mark of the Web, sinon Windows
-    # bloque les .ps1 / .bat / .exe qui en heritent.
+    # Fichier venant d'Internet : on retire le Mark of the Web.
     Unblock-File -LiteralPath $OutFile -ErrorAction SilentlyContinue
 }
 
-function Clear-InternetMark([string]$Path) {
-    try {
-        if (-not (Test-Path -LiteralPath $Path)) { return }
-        if (Test-Path -LiteralPath $Path -PathType Container) {
-            Get-ChildItem -LiteralPath $Path -Recurse -Force -File -ErrorAction SilentlyContinue |
-                ForEach-Object { Unblock-File -LiteralPath $_.FullName -ErrorAction SilentlyContinue }
-        } else {
-            Unblock-File -LiteralPath $Path -ErrorAction SilentlyContinue
+# ------------------------------------------------------------- detection
+
+function Get-PhoenixExe([string]$Dir) {
+    $packaging = Join-Path $Dir "discord-packaging.json"
+    if (Test-Path $packaging) {
+        try {
+            $pkg = Get-Content $packaging -Raw -Encoding UTF8 | ConvertFrom-Json
+            $name = $pkg.runtime_executable
+            if ($name -and (Split-Path $name -Leaf) -eq $name -and (Test-Path (Join-Path $Dir $name))) {
+                return Join-Path $Dir $name
+            }
+        } catch {}
+    }
+    foreach ($n in "Discord.exe", "DiscordDevelopment.exe", "DiscordCanary.exe", "DiscordPTB.exe") {
+        $p = Join-Path $Dir $n
+        if (Test-Path $p) { return $p }
+    }
+    return $null
+}
+
+function Test-PhoenixDir([string]$Dir) {
+    if (-not (Test-Path $Dir)) { return $false }
+    if (Test-Path (Join-Path $Dir "Update.exe")) { return $false }              # Electron
+    if (Test-Path (Join-Path $Dir "resources\app.asar")) { return $false }      # Electron
+    foreach ($m in $Markers) { if (Test-Path (Join-Path $Dir $m)) { return $null -ne (Get-PhoenixExe $Dir) } }
+    return $false
+}
+
+function Get-Phoenix {
+    $found = @()
+    $roots = Get-ChildItem $env:LOCALAPPDATA -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like "Discord*" }
+    foreach ($r in $roots) {
+        $candidates = @()
+        if ($r.Name -ieq "DiscordPhoenix") { $candidates += (Join-Path $r.FullName "app") }
+        $candidates += (Get-ChildItem $r.FullName -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like "phoenix-*" } | ForEach-Object { $_.FullName })
+        foreach ($dir in $candidates) {
+            if (Test-PhoenixDir $dir) {
+                $ver = Split-Path $dir -Leaf
+                if ($ver -like "phoenix-*") { $ver = $ver.Substring(8) } else { $ver = "local" }
+                $found += [pscustomobject]@{ dir = $dir; exe = (Get-PhoenixExe $dir); version = $ver }
+            }
         }
-    } catch {}
+    }
+    return $found | Sort-Object version -Descending
 }
 
-function Get-PayloadDir {
-    if ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot "payload\patcher.js"))) {
-        return (Join-Path $PSScriptRoot "payload")
-    }
-
-    Write-Host "Telechargement du payload depuis GitHub..."
-    $zip = Join-Path $env:TEMP "noxtcord-payload.zip"
-    $tmp = Join-Path $env:TEMP "noxtcord-repo"
-
-    try {
-        Invoke-Download $ZipUrl $zip
-        $len = (Get-Item $zip).Length
-        if ($len -lt 1024) { throw "archive anormalement petite ($len octets)" }
-        if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-        Expand-Archive -Path $zip -DestinationPath $tmp -Force
-        Clear-InternetMark $tmp
-        $p = Get-ChildItem $tmp -Directory |
-            ForEach-Object { Join-Path $_.FullName "payload" } |
-            Where-Object { Test-Path (Join-Path $_ "patcher.js") } |
+function Assert-Phoenix {
+    $list = @(Get-Phoenix)
+    if ($list.Count -eq 0) {
+        Write-Host ""
+        Write-Host "Aucune installation Discord Phoenix trouvee dans $env:LOCALAPPDATA" -ForegroundColor Red
+        Write-Host ""
+        Write-Host "NoxtiCord ne supporte plus l'Electron Discord (Stable/Canary/PTB classiques)."
+        Write-Host "Phoenix est un client natif Rust sans runtime JavaScript."
+        $electron = Get-ChildItem $env:LOCALAPPDATA -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like "Discord*" } |
+            ForEach-Object { Get-ChildItem $_.FullName -Directory -Filter "app-*" -ErrorAction SilentlyContinue } |
+            Where-Object { Test-Path (Join-Path $_.FullName "resources\app.asar") } |
             Select-Object -First 1
-        if ($p) { Write-Host "payload telecharge -> $p"; return $p }
-        throw "l'archive ne contient pas de dossier payload/"
-    } catch {
-        Write-Host "Echec du telechargement de l'archive ($($_.Exception.Message))"
-        Write-Host "Nouvelle tentative : telechargement fichier par fichier..."
+        if ($electron) { Write-Host "(Un Discord Electron est installe, mais il n'est plus compatible.)" -ForegroundColor Yellow }
+        Write-Host ""
+        Write-Host "Pour obtenir Phoenix :"
+        Write-Host "  1. ouvrez Discord -> Reglages -> Phoenix -> Passer a Phoenix ;"
+        Write-Host "  2. ou installez le build Phoenix officiel, puis relancez cette commande."
+        exit 1
     }
-
-    $dest = Join-Path $env:TEMP "noxtcord-payload"
-    if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
-    New-Item -ItemType Directory -Path $dest -Force | Out-Null
-    foreach ($f in $PayloadFiles) {
-        $out = Join-Path $dest ($f -replace "/", [IO.Path]::DirectorySeparatorChar)
-        $dir = Split-Path $out -Parent
-        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-        Invoke-Download ($RawUrl + $f) $out
-        Write-Host "  ok: $f"
-    }
-    if (-not (Test-Path (Join-Path $dest "patcher.js"))) { throw "echec du telechargement du payload" }
-    Clear-InternetMark $dest
-    Write-Host "payload telecharge -> $dest"
-    return $dest
+    return $list
 }
 
-function New-MiniAsar([string]$PatcherPath) {
-    $idx = 'require("' + ($PatcherPath -replace '\\', '\\') + '")'
-    $pkg = "{`n`t`"name`": `"discord`",`n`t`"main`": `"index.js`"`n}"
-    $idxB = [Text.Encoding]::UTF8.GetBytes($idx)
-    $pkgB = [Text.Encoding]::UTF8.GetBytes($pkg)
-    $json = '{"files":{"index.js":{"size":' + $idxB.Length + ',"offset":"0"},"package.json":{"size":' + $pkgB.Length + ',"offset":"' + $idxB.Length + '"}}}'
-    $jsonB = [Text.Encoding]::UTF8.GetBytes($json)
-    $L = $jsonB.Length
-    $head = New-Object byte[] 16
-    [BitConverter]::GetBytes([uint32]4).CopyTo($head, 0)
-    [BitConverter]::GetBytes([uint32]($L + 8)).CopyTo($head, 4)
-    [BitConverter]::GetBytes([uint32]($L + 4)).CopyTo($head, 8)
-    [BitConverter]::GetBytes([uint32]$L).CopyTo($head, 12)
-    $out = New-Object IO.MemoryStream
-    $out.Write($head, 0, 16); $out.Write($jsonB, 0, $jsonB.Length)
-    $out.Write($idxB, 0, $idxB.Length); $out.Write($pkgB, 0, $pkgB.Length)
-    return $out.ToArray()
+# ------------------------------------------------------- fichiers d'install
+
+function Get-File([string]$RelPath, [string]$OutPath) {
+    # D'abord le depot local (clone), sinon GitHub. $PSScriptRoot est vide
+    # en contexte `irm ... | iex` : dans ce cas on telecharge direct.
+    $local = $null
+    if ($PSScriptRoot) { $local = Join-Path $PSScriptRoot ($RelPath -replace "/", "\") }
+    if ($local -and (Test-Path $local)) { Copy-Item $local $OutPath -Force; return }
+    Write-Host "telechargement: $RelPath"
+    Invoke-Download ($RawUrl + $RelPath) $OutPath
 }
 
-function Stop-Discord {
-    foreach ($exe in "Discord.exe", "DiscordCanary.exe", "DiscordPTB.exe", "DiscordDevelopment.exe", "Update.exe") {
-        Stop-Process -Name ($exe -replace "\.exe$", "") -Force -ErrorAction SilentlyContinue
-    }
+function Install-Files {
+    if (-not (Test-Path $NoxDir)) { New-Item -ItemType Directory -Path $NoxDir -Force | Out-Null }
+    foreach ($d in "settings", "themes") { $p = Join-Path $NoxDir $d; if (-not (Test-Path $p)) { New-Item -ItemType Directory -Path $p -Force | Out-Null } }
+    Get-File "bin/noxticord.dll" $Dll
+    Get-File "noxtcord.exe" $Exe
+    if (-not (Test-Path $Dll)) { Write-Error "echec: $Dll absent"; exit 1 }
+    if (-not (Test-Path $Exe)) { Write-Error "echec: $Exe absent"; exit 1 }
+    Write-Host "installe: $NoxDir"
+}
+
+function New-Shortcut {
+    $s = (New-Object -ComObject WScript.Shell).CreateShortcut($Lnk)
+    $s.TargetPath = $Exe
+    $s.WorkingDirectory = $NoxDir
+    $s.Description = "Discord Phoenix avec NoxtiCord"
+    $s.Save()
+    Write-Host "raccourci: $Lnk"
+}
+
+function Stop-Noxticord {
+    if ($NoKill) { return }
+    Stop-Process -Name "noxtcord" -Force -ErrorAction SilentlyContinue
+    # Phoenix verrouille noxticord.dll en mémoire tant qu'il tourne :
+    # on ne touche jamais a l'Electron Discord, seulement a Phoenix.
+    Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.Path -like "*\phoenix-*" -or $_.Path -like "*\DiscordPhoenix\app\*"
+    } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Seconds 2
 }
 
-$targets = @()
-foreach ($a in $Apps) {
-    if ($Branch -and $Branch -ne $a.key) { continue }
-    $root = Join-Path $env:LOCALAPPDATA $a.dir
-    if (-not (Test-Path $root)) { continue }
-    Get-ChildItem $root -Directory -Filter "app-*" | ForEach-Object {
-        $asar = Join-Path $_.FullName "resources\app.asar"
-        if (Test-Path $asar) {
-            $targets += [pscustomobject]@{ app = $a; ver = $_.Name; asar = $asar; backup = ($asar -replace "app\.asar$", "_app.asar") }
-        }
-    }
-}
-if (-not $targets) { Write-Error "Aucune installation Discord trouvee dans $env:LOCALAPPDATA" }
+# ------------------------------------------------------------------ run
 
-try {
-    $payload = Get-PayloadDir
-} catch {
-    Write-Error "Impossible d'obtenir le payload: $($_.Exception.Message)"
-    exit 1
-}
+$phoenix = Assert-Phoenix
+foreach ($p in $phoenix) { Write-Host "phoenix: $($p.version)  $($p.exe)" }
 
-if (-not $NoKill) { Stop-Discord }
+Stop-Noxticord
+Install-Files
+New-Shortcut
 
-if (Test-Path $Dist) { Remove-Item $Dist -Recurse -Force }
-New-Item -ItemType Directory -Path $Dist -Force | Out-Null
-robocopy $payload $Dist /E /NFL /NDL /NJH /NJS /NJS | Out-Null
-if (-not (Test-Path $Patcher)) { Write-Error "echec de la copie du payload vers $Dist"; exit 1 }
-Write-Host "payload copie -> $Dist"
-
-$asarBytes = New-MiniAsar $Patcher
-foreach ($t in $targets) {
-    $isPatched = $false
-    try { $headTxt = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($t.asar)[0..([Math]::Min(4095, (Get-Item $t.asar).Length - 1))]); $isPatched = $headTxt -match "Noxti?cord" } catch {}
-    if (-not $isPatched -and -not (Test-Path $t.backup)) { Copy-Item $t.asar $t.backup }
-    [IO.File]::WriteAllBytes($t.asar, $asarBytes)
-    Write-Host "installe: $($t.app.key) $($t.ver)"
-}
+$phoenix | ForEach-Object {
+    [pscustomobject]@{ version = $_.version; exe = $_.exe }
+} | ConvertTo-Json | Set-Content -Path $InstallJs -Encoding UTF8
 
 if ($Relaunch) {
-    $a = $targets[0].app
-    $updater = Join-Path $env:LOCALAPPDATA "$($a.dir)\Update.exe"
-    if (Test-Path $updater) { Start-Process $updater -ArgumentList "--processStart", $a.exe; Write-Host "Discord relance" }
-    else { Write-Host "Relance manuelle: $($a.exe)" }
+    Write-Host "Lancement de Discord Phoenix avec NoxtiCord..."
+    Start-Process -FilePath $Exe -ArgumentList "--launch"
 } else {
-    Write-Host "Fini. Relance Discord pour appliquer (ou relancez avec -Relaunch)."
+    Write-Host "Fini. Ouvrez « NoxtiCord (Phoenix) » (menu Demarrer) pour lancer Phoenix avec NoxtiCord."
 }

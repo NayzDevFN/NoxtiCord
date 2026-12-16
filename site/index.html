@@ -6,7 +6,7 @@
     <title>NoxtiCord — ton Discord, amélioré</title>
     <meta
       name="description"
-      content="NoxtiCord installe et patche Discord (Stable, Canary, PTB, Dev) : panel intégré, réversible, sans Node.js."
+      content="NoxtiCord injecte son mod dans Discord Phoenix : loader natif injecté au lancement, aucun fichier Discord modifié, réversible, sans Node.js."
     />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -57,8 +57,8 @@
 
         <div class="stats">
           <div class="stat">
-            <span class="stat__value" data-count="4" data-suffix="+">–</span>
-            <span class="stat__label">Versions Discord</span>
+            <span class="stat__value" data-count="0">–</span>
+            <span class="stat__label">Fichier Discord modifié</span>
           </div>
           <div class="stat">
             <span class="stat__value" data-count="3">–</span>
@@ -81,13 +81,13 @@
           <article class="card reveal">
             <span class="card__emoji">🛡️</span>
             <h3 class="card__title">Détection auto</h3>
-            <p class="card__text">Discord Stable, Canary, PTB et Development trouvés tout seul</p>
+            <p class="card__text">Discord Phoenix (early access) trouvé tout seul ; les installs Electron sont refusées</p>
           </article>
 
           <article class="card reveal">
             <span class="card__emoji">🧩</span>
-            <h3 class="card__title">Patch sûr</h3>
-            <p class="card__text">L'app.asar d'origine est sauvegardé en _app.asar avant tout</p>
+            <h3 class="card__title">Zéro fichier modifié</h3>
+            <p class="card__text">Aucun fichier Discord touché : le loader s'injecte au lancement de Phoenix</p>
           </article>
 
           <article class="card reveal">
@@ -99,19 +99,19 @@
           <article class="card reveal">
             <span class="card__emoji">⚡</span>
             <h3 class="card__title">Sans Node</h3>
-            <p class="card__text">Install.ps1, exécutable graphique ou CLI Node.js</p>
+            <p class="card__text">Install.ps1 ou l'exécutable graphique suffisent (Node.js seulement pour compiler)</p>
           </article>
 
           <article class="card reveal">
             <span class="card__emoji">🔄</span>
-            <h3 class="card__title">Réparable</h3>
-            <p class="card__text">Après une mise à jour Discord, un simple repair suffit</p>
+            <h3 class="card__title">Intact après MAJ</h3>
+            <p class="card__text">Les mises à jour Discord ne désinstallent rien, le loader est réinjecté</p>
           </article>
 
           <article class="card reveal">
             <span class="card__emoji">🗑️</span>
             <h3 class="card__title">100% réversible</h3>
-            <p class="card__text">uninstall restaure Discord exactement comme avant</p>
+            <p class="card__text">uninstall retire le loader, Phoenix redevient d'origine</p>
           </article>
         </div>
       </section>
@@ -123,11 +123,11 @@
         <div class="grid grid--commands">
           <article class="cmd reveal">
             <span class="cmd__name">install</span>
-            <span class="cmd__text">Installe partout</span>
+            <span class="cmd__text">Installe le loader</span>
           </article>
           <article class="cmd reveal">
-            <span class="cmd__name">install canary</span>
-            <span class="cmd__text">Une version précise</span>
+            <span class="cmd__name">noxtcord.exe --launch</span>
+            <span class="cmd__text">Lance Phoenix</span>
           </article>
           <article class="cmd cmd--featured reveal">
             <span class="cmd__name">status</span>
@@ -135,16 +135,16 @@
           </article>
           <article class="cmd reveal">
             <span class="cmd__name">uninstall</span>
-            <span class="cmd__text">Restaure Discord</span>
+            <span class="cmd__text">Retire le loader</span>
           </article>
 
           <article class="cmd reveal">
             <span class="cmd__name">repair</span>
-            <span class="cmd__text">Après une mise à jour</span>
+            <span class="cmd__text">Pratique recommandée</span>
           </article>
           <article class="cmd reveal">
-            <span class="cmd__name">install --dev</span>
-            <span class="cmd__text">Mode lien direct</span>
+            <span class="cmd__name">.\install.ps1 -Relaunch</span>
+            <span class="cmd__text">Installe et relance</span>
           </article>
           <article class="cmd reveal">
             <span class="cmd__name">.\install.ps1</span>
@@ -156,20 +156,20 @@
           </article>
 
           <article class="cmd reveal">
-            <span class="cmd__name">npm run gui</span>
-            <span class="cmd__text">Lance l'interface</span>
+            <span class="cmd__name">.\uninstall.ps1</span>
+            <span class="cmd__text">Désinstallation PowerShell</span>
           </article>
           <article class="cmd reveal">
-            <span class="cmd__name">npm run test:gui</span>
-            <span class="cmd__text">Test de fumée</span>
+            <span class="cmd__name">noxtcord.exe</span>
+            <span class="cmd__text">Interface graphique</span>
           </article>
           <article class="cmd reveal">
-            <span class="cmd__name">build:exe</span>
-            <span class="cmd__text">Build NoxtiCord.exe</span>
+            <span class="cmd__name">build-launcher.ps1</span>
+            <span class="cmd__text">Compile noxtcord.exe</span>
           </article>
           <article class="cmd reveal">
-            <span class="cmd__name">makePayload</span>
-            <span class="cmd__text">Publier le payload</span>
+            <span class="cmd__name">build-loader.ps1</span>
+            <span class="cmd__text">Compile le DLL Rust</span>
           </article>
         </div>
       </section>
@@ -182,7 +182,7 @@
           <p class="steps__intro">C'est simple comme bonjour :</p>
           <ol class="steps__list">
             <li><span class="steps__num">1.</span> Clique sur le bouton</li>
-            <li><span class="steps__num">2.</span> Choisis ta méthode (exe, PowerShell, Node)</li>
+            <li><span class="steps__num">2.</span> Choisis ta méthode (exe, PowerShell, clone Git)</li>
             <li><span class="steps__num">3.</span> Et c'est bon, NoxtiCord est là ! 🎉</li>
           </ol>
           <a class="btn btn--big btn--block" href="#top">+ Installer NoxtiCord maintenant</a>

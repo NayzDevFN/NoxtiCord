@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Compile (et signe optionnellement) le lanceur graphique noxtcord.exe.
@@ -71,10 +71,10 @@ $AssemblyInfo = Join-Path $Work "AssemblyInfo.cs"
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-[assembly: AssemblyTitle("NoxtiCord Installer")]
-[assembly: AssemblyDescription("Installeur officiel NoxtiCord pour Discord (Stable / Canary / PTB)")]
+[assembly: AssemblyTitle("NoxtiCord Launcher")]
+[assembly: AssemblyDescription("Lanceur NoxtiCord pour Discord Phoenix (injection native)")]
 [assembly: AssemblyCompany("NoxtiCord")]
-[assembly: AssemblyProduct("NoxtiCord Installer")]
+[assembly: AssemblyProduct("NoxtiCord")]
 [assembly: AssemblyCopyright("NoxtiCord - https://github.com/NayzDevFN/NoxtiCord")]
 [assembly: AssemblyTrademark("")]
 [assembly: ComVisible(false)]
@@ -119,17 +119,13 @@ $Manifest = Join-Path $Work "noxtcord.exe.manifest"
 "@ | Set-Content -LiteralPath $Manifest -Encoding UTF8
 
 # ------------------------------------------------- bundle embarque (tout) ---
-# install.ps1 + uninstall.ps1 + payload/* sont colles dans l'exe : a la
-# fin, l'utilisateur n'a plus besoin d'aucun autre fichier (meme pas de
-# reseau) — le lanceur extrait ce zip au lancement.
-$Payload = Join-Path $Root "payload"
-$Bundle = Join-Path $Work "noxticord.bundle.zip"
-foreach ($f in @((Join-Path $Root "install.ps1"), (Join-Path $Root "uninstall.ps1"), (Join-Path $Payload "patcher.js"))) {
-    if (-not (Test-Path $f)) { throw "fichier manquant pour le bundle : $f" }
+# Le loader noxticord.dll est colle dans l'exe : « installer » = extraire la
+# ressource, aucun autre fichier ni reseau necessaire (hors depot clone).
+$Dll = Join-Path $Root "bin\noxticord.dll"
+if (-not (Test-Path $Dll)) {
+    throw "loader manquant : $Dll (build d'abord avec .\scripts\build-loader.ps1)"
 }
-Compress-Archive -Path (Join-Path $Root "install.ps1"), (Join-Path $Root "uninstall.ps1"), $Payload `
-    -DestinationPath $Bundle -CompressionLevel Optimal -Force
-Write-Host "Bundle embarque : $([math]::Round((Get-Item $Bundle).Length / 1KB)) Ko (scripts + payload)"
+Write-Host "Loader embarque : $([math]::Round((Get-Item $Dll).Length / 1KB)) Ko (noxticord.dll)"
 
 # --------------------------------------------------------------- compilation --
 $CscArgs = @(
@@ -145,9 +141,7 @@ $CscArgs = @(
     "/r:System.dll",
     "/r:System.Drawing.dll",
     "/r:System.Windows.Forms.dll",
-    "/r:System.IO.Compression.dll",
-    "/r:System.IO.Compression.FileSystem.dll",
-    "/resource:$Bundle,noxticord.bundle.zip",
+    "/resource:$Dll,noxticord.dll",
     $Source,
     $AssemblyInfo
 )

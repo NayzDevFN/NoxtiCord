@@ -1,55 +1,52 @@
-﻿# Noxtcord uninstaller — restaure les app.asar d'origine
-# Usage: .\uninstall.ps1 [-Relaunch] [-Branch stable|canary|ptb|dev] [-NoKill]
+﻿# NoxtiCord uninstaller (PowerShell) — retire le loader natif de Discord Phoenix
+# Usage: .\uninstall.ps1 [-Purge] [-NoKill]
+#
+# Phoenix n'est jamais modifie (aucun fichier Discord touche) : on retire
+# simplement les fichiers NoxtiCord + le raccourci.
+#   -Purge  supprime aussi settings/ et themes/ (donnees utilisateur)
 param(
-    [switch]$Relaunch,
-    [string]$Branch = "",
+    [switch]$Purge,
     [switch]$NoKill
 )
 $ErrorActionPreference = "Stop"
 
-$Apps = @(
-    @{ key = "stable"; dir = "Discord";       exe = "Discord.exe" },
-    @{ key = "canary"; dir = "DiscordCanary"; exe = "DiscordCanary.exe" },
-    @{ key = "ptb";    dir = "DiscordPTB";    exe = "DiscordPTB.exe" },
-    @{ key = "dev";    dir = "DiscordDevelopment"; exe = "DiscordDevelopment.exe" }
-)
+$NoxDir = Join-Path $env:LOCALAPPDATA "Noxticord"
+$Lnk    = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\NoxtiCord (Phoenix).lnk"
 
-$restored = @()
-foreach ($a in $Apps) {
-    if ($Branch -and $Branch -ne $a.key) { continue }
-    $root = Join-Path $env:LOCALAPPDATA $a.dir
-    if (-not (Test-Path $root)) { continue }
-    Get-ChildItem $root -Directory -Filter "app-*" | ForEach-Object {
-        $asar = Join-Path $_.FullName "resources\app.asar"
-        $backup = Join-Path $_.FullName "resources\_app.asar"
-        if ((Test-Path $asar) -and (Test-Path $backup)) {
-            $headTxt = ""
-            try { $headTxt = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($asar)[0..([Math]::Min(4095, (Get-Item $asar).Length - 1))]) } catch {}
-            if ($headTxt -match "Noxti?cord") {
-                $restored += [pscustomobject]@{ app = $a; ver = $_.Name; asar = $asar; backup = $backup }
-            }
-        }
-    }
-}
-
-if (-not $restored) { Write-Host "Rien à désinstaller (aucun patch détecté)."; exit 0 }
-
+# Fermer le lanceur (il peut attendre un Phoenix en cours).
 if (-not $NoKill) {
-    foreach ($exe in "Discord.exe", "DiscordCanary.exe", "DiscordPTB.exe", "DiscordDevelopment.exe", "Update.exe") {
-        Stop-Process -Name ($exe -replace "\.exe$", "") -Force -ErrorAction SilentlyContinue
+    Stop-Process -Name "noxtcord" -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
+}
+
+if (Test-Path $Lnk) {
+    Remove-Item $Lnk -Force
+    Write-Host "raccourci supprime"
+}
+
+if (-not (Test-Path $NoxDir)) {
+    Write-Host "Rien a desinstaller ($NoxDir absent)."
+    exit 0
+}
+
+foreach ($f in "noxticord.dll", "noxtcord.exe", "install.json", "loader.log", "launcher.log") {
+    $p = Join-Path $NoxDir $f
+    if (Test-Path $p) {
+        Remove-Item $p -Force
+        Write-Host "supprime: $f"
     }
-    Start-Sleep -Seconds 2
 }
 
-foreach ($r in $restored) {
-    Copy-Item $r.backup $r.asar -Force
-    Write-Host "restauré: $($r.app.key) $($r.ver)"
-}
-
-if ($Relaunch) {
-    $a = $restored[0].app
-    $updater = Join-Path $env:LOCALAPPDATA "$($a.dir)\Update.exe"
-    if (Test-Path $updater) { Start-Process $updater -ArgumentList "--processStart", $a.exe; Write-Host "Discord relancé" }
+if ($Purge) {
+    foreach ($d in "settings", "themes") {
+        $p = Join-Path $NoxDir $d
+        if (Test-Path $p) { Remove-Item $p -Recurse -Force; Write-Host "supprime: $d/" }
+    }
+    Remove-Item $NoxDir -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "dossier $NoxDir supprime"
 } else {
-    Write-Host "Fini. Relance Discord pour revenir à la version d'origine."
+    Write-Host "conserves: settings\ et themes\ (utilisez -Purge pour tout supprimer)"
 }
+
+Write-Host ""
+Write-Host "NoxtiCord desinstalle. Discord Phoenix n'a jamais ete modifie : il fonctionne comme avant."

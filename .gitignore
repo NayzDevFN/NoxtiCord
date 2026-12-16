@@ -1,5 +1,6 @@
 node_modules/
 release/
+loader/target/
 *.zip
 *.log
 *.bak

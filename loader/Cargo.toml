@@ -1,0 +1,20 @@
+[package]
+name = "noxticord"
+version = "0.1.0"
+edition = "2021"
+description = "NoxtiCord native loader for Discord Phoenix"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+# Aucune dépendance externe : le loader s'appuie uniquement sur les FFI
+# Win32 déclarés à la main, pour rester buildable hors-ligne.
+[dependencies]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

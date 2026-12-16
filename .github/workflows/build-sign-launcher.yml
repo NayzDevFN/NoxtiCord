@@ -23,12 +23,12 @@ on:
     paths:
       - "noxtcord.cs"
       - "scripts/build-launcher.ps1"
+      - "scripts/build-loader.ps1"
       - ".github/workflows/build-sign-launcher.yml"
-      # Le payload et les scripts sont embarques dans l'exe :
-      # leur changement doit donc rebuilder (et resigner) noxtcord.exe.
-      - "payload/**"
-      - "install.ps1"
-      - "uninstall.ps1"
+      # Le loader noxticord.dll est embarque dans l'exe : son changement
+      # doit donc rebuilder (et resigner) noxtcord.exe.
+      - "bin/noxticord.dll"
+      - "loader/**"
 
 permissions:
   actions: read
@@ -47,6 +47,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # Le loader noxticord.dll est en Rust et doit etre embarque dans
+      # noxtcord.exe : on le build en premier (cible msvc du runner).
+      - name: Environnement MSVC (link.exe pour cargo)
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build loader noxticord.dll
+        shell: pwsh
+        run: |
+          rustup target add x86_64-pc-windows-msvc
+          ./scripts/build-loader.ps1 -Target x86_64-pc-windows-msvc
+          if (-not (Test-Path bin/noxticord.dll)) {
+            Write-Output "::error::bin/noxticord.dll absent apres build"
+            exit 1
+          }
 
       - name: Build noxtcord.exe
         id: build
@@ -122,8 +137,8 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add noxtcord.exe
-          $staged = (git status --porcelain -- noxtcord.exe) -join ''
+          git add noxtcord.exe bin/noxticord.dll
+          $staged = (git status --porcelain -- noxtcord.exe bin/noxticord.dll) -join ''
           if (-not $staged.Trim()) {
             Write-Host "Aucun changement : l'exe publie est deja le bon."
             exit 0

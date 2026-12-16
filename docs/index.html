@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NoxtiCord — Le mod Discord le plus simple à installer</title>
-<meta name="description" content="NoxtiCord : installez le mod Discord sur Stable, Canary et PTB en 10 secondes. Commande PowerShell sans aucun avertissement Windows, ou installateur graphique en deux clics.">
+<meta name="description" content="NoxtiCord : injectez le mod dans Discord Phoenix en 10 secondes. Loader natif, aucun fichier Discord modifié. Commande PowerShell sans avertissement Windows, ou interface graphique en deux clics.">
 <meta name="theme-color" content="#2a1f16">
 <meta property="og:title" content="NoxtiCord — Le mod Discord le plus simple à installer">
 <meta property="og:description" content="Installation en 10 secondes, zéro avertissement Windows, 100 % réversible.">
@@ -473,7 +473,7 @@ footer::before{
 
   <h1>NoxtiCord</h1>
   <p class="tagline">
-    Le mod <strong>Noxticord</strong> pour Discord. <strong>Une commande</strong>, dix secondes,
+    Le mod <strong>Noxticord</strong> pour Discord Phoenix. <strong>Une commande</strong>, dix secondes,
     et c'est installé — <strong>zéro avertissement Windows</strong>, <strong>100 % réversible</strong>.
   </p>
 
@@ -497,7 +497,7 @@ footer::before{
   <div class="stats">
     <div class="stat-box"><span class="stat-number" id="s-size">—</span><span class="stat-label">Taille du .exe</span></div>
     <div class="stat-box"><span class="stat-number" id="s-date">—</span><span class="stat-label">Dernier build</span></div>
-    <div class="stat-box"><span class="stat-number">Stable · Canary · PTB</span><span class="stat-label">Versions détectées</span></div>
+    <div class="stat-box"><span class="stat-number">Phoenix natif</span><span class="stat-label">Client cible</span></div>
     <div class="stat-box"><span class="stat-number">100 % local</span><span class="stat-label">Aucun compte requis</span></div>
   </div>
 </header>
@@ -506,14 +506,14 @@ footer::before{
 <section id="features">
   <p class="eyebrow">// ce qu'il fait</p>
   <h2 class="section-title">Tout ce qu'on attend d'un bon mod</h2>
-  <p class="section-sub">Patch de Discord côté client, sans compte, sans serveur, sans télémétrie.
+  <p class="section-sub">Injection native dans Discord Phoenix, sans compte, sans serveur, sans télémétrie.
      Tout reste sur ta machine.</p>
 
   <div class="grid features-grid">
     <div class="card">
       <div class="feature-icon">⚡</div>
       <h3>Installation en 10 s</h3>
-      <p>Une commande PowerShell ou un double-clic et Discord est patché : la commande télécharge le payload, le .exe l'embarque (installation hors-ligne).</p>
+      <p>Une commande PowerShell ou un double-clic et le loader est en place : le .exe embarque le DLL (installation hors-ligne, rien d'autre à télécharger).</p>
     </div>
     <div class="card">
       <div class="feature-icon">🛡️</div>
@@ -522,23 +522,23 @@ footer::before{
     </div>
     <div class="card">
       <div class="feature-icon">🧩</div>
-      <h3>Stable · Canary · PTB</h3>
-      <p>Détection automatique de toutes les versions de Discord installées, y compris deux builds Stable simultanés.</p>
+      <h3>Discord Phoenix uniquement</h3>
+      <p>Détection automatique de Phoenix (<code>phoenix-&lt;version&gt;</code>, <code>DiscordPhoenix\app</code>). Les installs Electron (Stable, Canary, PTB) sont refusées avec un message explicite.</p>
     </div>
     <div class="card">
       <div class="feature-icon">🔄</div>
-      <h3>Mises à jour automatiques</h3>
-      <p>Un toast <strong>« Mettre à jour et redémarrer »</strong> apparaît dans Discord dès qu'une nouvelle version est publiée.</p>
+      <h3>Mises à jour intactes</h3>
+      <p>Aucun fichier Discord n'est modifié : une mise à jour de Phoenix ne désinstalle rien, le loader est réinjecté au prochain lancement.</p>
     </div>
     <div class="card">
       <div class="feature-icon">↩️</div>
       <h3>100 % réversible</h3>
-      <p>L'<code>app.asar</code> d'origine est sauvegardé en <code>_app.asar</code> : un désinstalleur remet tout d'origine.</p>
+      <p>Rien n'est patché : <code>.\uninstall.ps1</code> retire le loader et Phoenix redevient strictement d'origine.</p>
     </div>
     <div class="card">
       <div class="feature-icon">🖥️</div>
       <h3>Interface graphique</h3>
-      <p>Le lanceur <code>noxtcord.exe</code> offre carte d'état, choix de version, journal en direct et boutons Installer / Réparer.</p>
+      <p>Le lanceur <code>noxtcord.exe</code> offre carte d'état, journal en direct et boutons Installer / Lancer Phoenix / Désinstaller.</p>
     </div>
     <div class="card">
       <div class="feature-icon">📦</div>
@@ -547,8 +547,8 @@ footer::before{
     </div>
     <div class="card">
       <div class="feature-icon">🔧</div>
-      <h3>Réparation après MAJ Discord</h3>
-      <p>Discord a mis à jour ? <code>node installer.mjs repair</code> et le patch revient en un instant.</p>
+      <h3>Journaux transparents</h3>
+      <p><code>loader.log</code> prouve l'injection à chaque lancement, <code>launcher.log</code> trace le lanceur — le tout dans <code>%LOCALAPPDATA%\Noxticord\</code>.</p>
     </div>
   </div>
 </section>
@@ -557,13 +557,13 @@ footer::before{
 <section id="apercu">
   <p class="eyebrow">// aperçu</p>
   <h2 class="section-title">Voilà ce que ça donne</h2>
-  <p class="section-sub">Le lanceur <code>noxtcord.exe</code> : carte d'état en direct, sélecteur de
-     version Discord, actions et journal — tout en une fenêtre, sans installation préalable.</p>
+  <p class="section-sub">Le lanceur <code>noxtcord.exe</code> : carte d'état en direct, actions et
+     journal — tout en une fenêtre, sans installation préalable.</p>
 
   <figure class="shot">
     <img src="assets/launcher.png" width="880" height="740" loading="lazy"
-         alt="Fenêtre NoxtiCord Installer : carte d'état « Noxtcord est installé », choix Discord / Discord Canary, boutons Installer, Désinstaller, Réparer, Dossier, GitHub et journal.">
-    <figcaption><b>✓ Aperçu réel</b> — noxtcord.exe v1.0.0 · l'application garde son habillage sombre façon Discord, le temps que tu t'y retrouves entre le manuel et la fenêtre</figcaption>
+         alt="Fenêtre NoxtiCord : carte d'état, boutons Installer, Lancer, Désinstaller et journal en direct.">
+    <figcaption><b>✓ Aperçu réel</b> — la fenêtre NoxtiCord (noxtcord.exe) · l'application garde son habillage sombre façon Discord, le temps que tu t'y retrouves entre le manuel et la fenêtre</figcaption>
   </figure>
 </section>
 
@@ -571,17 +571,17 @@ footer::before{
 <section id="install">
   <p class="eyebrow">// installation</p>
   <h2 class="section-title">Comment l'installer</h2>
-  <p class="section-sub">Les trois méthodes donnent exactement le même résultat : le payload part dans
-     <code>%APPDATA%\Noxticord\dist</code> et <code>resources\app.asar</code> est patché.</p>
+  <p class="section-sub">Les trois méthodes donnent exactement le même résultat : le loader natif
+     s'installe dans <code>%LOCALAPPDATA%\Noxticord\</code> et s'injecte à chaque lancement de Phoenix.</p>
 
   <div class="grid grid-3">
     <div class="card">
       <div class="step-n">A</div>
       <span class="tag">Recommandé</span><span class="chip chip-ok">0 avertissement</span>
       <h3>Commande PowerShell</h3>
-      <p>Ouvre PowerShell, colle la commande, appuie sur <kbd>Entrée</kbd>. Le script télécharge le payload
-         (avec repli fichier par fichier), retire toute marque « fichier téléchargé », puis patche Discord.
-         <strong>Aucun .exe n'est lancé.</strong></p>
+      <p>Ouvre PowerShell, colle la commande, appuie sur <kbd>Entrée</kbd>. Le script installe le loader
+         (DLL + lanceur), crée le raccourci « NoxtiCord (Phoenix) » et détecte Phoenix automatiquement.
+         <strong>Aucun exécutable téléchargé n'est exécuté.</strong></p>
       <div class="code">
         <code id="oneliner">irm https://github.com/NayzDevFN/NoxtiCord/raw/main/install.ps1 | iex</code>
         <button class="copy" data-copy-from="oneliner">copier</button>
@@ -592,9 +592,9 @@ footer::before{
       <div class="step-n">B</div>
       <span class="tag">Graphique</span><span class="chip chip-warn">SmartScreen possible</span>
       <h3>Exécutable double-clic</h3>
-      <p>Fenêtre style Vencord : carte d'état, choix de la version, journal en direct, boutons
-         Installer / Désinstaller / Réparer. <strong>Un seul fichier</strong> : le payload et
-         l'installateur sont <strong>embarqués</strong> dans le .exe (installation hors-ligne,
+      <p>Fenêtre style Vencord : carte d'état, journal en direct, boutons
+         Installer / Lancer Phoenix / Désinstaller. <strong>Un seul fichier</strong> : le DLL du loader est
+         <strong>embarqué</strong> dans le .exe (installation hors-ligne,
          rien d'autre à télécharger). Le fichier n'étant <strong>pas encore signé</strong>,
          Windows peut afficher SmartScreen au premier lancement.</p>
       <a class="btn btn-main" style="width:100%;margin-top:14px"
@@ -609,7 +609,7 @@ footer::before{
       <div class="step-n">C</div>
       <span class="tag">Développeurs</span>
       <h3>Clone Git + Node</h3>
-      <p>Pour modifier le build ou publier une nouvelle version du payload.</p>
+      <p>Pour compiler le loader (Rust) et le lanceur (C#), ou modifier le build.</p>
       <div class="code">
         <code id="cmd-clone">git clone https://github.com/NayzDevFN/NoxtiCord.git</code>
         <button class="copy" data-copy-from="cmd-clone">copier</button>
@@ -619,7 +619,8 @@ footer::before{
         <button class="copy" data-copy-from="cmd-node">copier</button>
       </div>
       <p style="margin-top:14px;margin-bottom:0">Aussi : <code>status</code>, <code>uninstall</code>,
-         <code>repair</code>, <code>--no-kill</code>, <code>--no-relaunch</code>.</p>
+         <code>repair</code>. Build : <code>scripts\build-loader.ps1</code> (DLL Rust),
+         <code>scripts\build-launcher.ps1</code> (noxtcord.exe).</p>
     </div>
   </div>
 
@@ -637,32 +638,28 @@ footer::before{
 <section id="how">
   <p class="eyebrow">// fonctionnement</p>
   <h2 class="section-title">Ça marche comment ?</h2>
-  <p class="section-sub">Quatre étapes, toutes réversibles, sans toucher à autre chose qu'à Discord.</p>
+  <p class="section-sub">Trois étapes, réversibles, et aucun fichier Discord n'est touché.</p>
 
   <div class="grid grid-2">
     <div class="card">
       <div class="step-n">1</div>
-      <h3>Sauvegarde</h3>
-      <p>L'installateur renomme <code>resources\app.asar</code> en <code>_app.asar</code>.
-         Ton Discord d'origine reste intact et restaurable à tout moment.</p>
+      <h3>Détection Phoenix</h3>
+      <p>L'installateur cherche <code>%LOCALAPPDATA%\Discord\phoenix-&lt;version&gt;</code> et
+         <code>%LOCALAPPDATA%\DiscordPhoenix\app</code>, reconnaît <code>discord-packaging.json</code> /
+         <code>discord_media.exe</code> et refuse les installs Electron (« mise à jour » classique).</p>
     </div>
     <div class="card">
       <div class="step-n">2</div>
-      <h3>Mini-app.asar</h3>
-      <p>Un tout petit <code>app.asar</code> est écrit : son <code>index.js</code> fait simplement
-         <code>require("%APPDATA%\Noxticord\dist\patcher.js")</code>.</p>
+      <h3>Extraction du loader</h3>
+      <p><code>noxticord.dll</code> (Rust) et <code>noxtcord.exe</code> (C#) sont posés dans
+         <code>%LOCALAPPDATA%\Noxticord\</code>, avec le raccourci Démarrer « NoxtiCord (Phoenix) ».</p>
     </div>
     <div class="card">
       <div class="step-n">3</div>
-      <h3>Copy du payload</h3>
-      <p>Le contenu de <code>payload/</code> (patcher, bundles, CSS, Monaco) est copié dans
-         <code>%APPDATA%\Noxticord\dist</code> depuis GitHub.</p>
-    </div>
-    <div class="card">
-      <div class="step-n">4</div>
-      <h3>Relance</h3>
-      <p>Discord redémarre, le build NoxtiCord prend le relais. Un toast
-         <strong>« Mettre à jour et redémarrer »</strong> signale les nouvelles versions.</p>
+      <h3>Injection APC à chaque lancement</h3>
+      <p>Le lanceur démarre Phoenix <strong>suspendu</strong> (<code>CREATE_SUSPENDED</code>), injecte le
+         DLL via <code>QueueUserAPC(LoadLibraryW)</code> avant le code de Discord, puis reprend le
+         processus. La preuve est dans <code>loader.log</code>.</p>
     </div>
   </div>
 
@@ -670,8 +667,8 @@ footer::before{
     <table>
       <thead><tr><th>Situation</th><th>Action</th></tr></thead>
       <tbody>
-        <tr><td>Après une mise à jour Discord</td><td><code>node installer.mjs repair</code> — Discord recrée son dossier <code>app-&lt;version&gt;</code></td></tr>
-        <tr><td>Nouvelle version publiée</td><td>Relance l'installateur : il récupère le dernier <code>payload/</code> depuis GitHub</td></tr>
+        <tr><td>Après une mise à jour Discord</td><td>Rien à faire : aucun fichier n'est modifié. Pratique recommandée : <code>node installer.mjs repair</code> réinstale le loader</td></tr>
+        <tr><td>Nouvelle version publiée</td><td>Relance l'installateur : il récupère le dernier loader depuis GitHub</td></tr>
         <tr><td>Tout remettre d'origine</td><td><code>.\uninstall.ps1</code> ou <code>node installer.mjs uninstall</code></td></tr>
       </tbody>
     </table>
@@ -690,8 +687,8 @@ footer::before{
     <p>SmartScreen ne s'active que sur un <strong>exécutable téléchargé par un navigateur</strong>
        (Windows y colle la marque « Mark of the Web »). La commande PowerShell appelle
        <code>Invoke-WebRequest</code> : les fichiers récupérés <strong>n'ont aucune marque</strong>,
-       <code>Unblock-File</code> la retire au besoin, et <strong>aucun .exe n'est exécuté</strong>.
-       Le payload installé est du JavaScript chargé par Discord — rien que Windows puisse bloquer.</p>
+       <code>Unblock-File</code> la retire au besoin, et <strong>aucun exécutable téléchargé n'est exécuté</strong>.
+       Le script dépose simplement le loader — rien que Windows puisse bloquer.</p>
   </div>
 
   <div class="alert">
@@ -729,11 +726,10 @@ footer::before{
       <thead><tr><th>Symptôme</th><th>Solution</th></tr></thead>
       <tbody>
         <tr><td>SmartScreen bloque le lancement</td><td><a href="#smartscreen">Section SmartScreen</a> → Plus d'informations → Exécuter quand même</td></tr>
-        <tr><td>La GUI ne s'ouvre pas (« Jeton inattendu »)</td><td><code>installer-gui.ps1</code> doit être <strong>UTF-8 avec BOM</strong> (PowerShell 5.1 le lit en ANSI sinon)</td></tr>
-        <tr><td>« Aucune installation trouvée »</td><td>Discord Stable / PTB / Canary est-il bien installé ?</td></tr>
-        <tr><td>Installation refusée (fichier occupé)</td><td>Fermez Discord, ou ajoutez <code>--no-kill</code></td></tr>
-        <tr><td>La catégorie NoxtiCord n'apparaît pas</td><td><code>node installer.mjs status</code> puis relancez Discord</td></tr>
-        <tr><td>Après mise à jour Discord</td><td><code>node installer.mjs repair</code></td></tr>
+        <tr><td>« Aucune installation trouvée »</td><td>Installez Discord Phoenix : Réglages → Phoenix (accès anticipé Nitro)</td></tr>
+        <tr><td>L'installateur refuse (version Electron)</td><td>Stable / Canary / PTB ne sont plus supportés — Phoenix uniquement</td></tr>
+        <tr><td>La catégorie NoxtiCord n'apparaît pas</td><td><code>node installer.mjs status</code> puis relancez Phoenix</td></tr>
+        <tr><td>Vérifier que l'injection a bien lieu</td><td>Ouvrez <code>%LOCALAPPDATA%\Noxticord\loader.log</code></td></tr>
         <tr><td>Un fichier .bat / .zip est bloqué</td><td>Clic droit → Propriétés → <strong>Débloquer</strong></td></tr>
         <tr><td>Tout remettre d'origine</td><td><code>.\uninstall.ps1</code></td></tr>
       </tbody>
@@ -748,15 +744,15 @@ footer::before{
         <code id="uninstall-cmd">irm https://github.com/NayzDevFN/NoxtiCord/raw/main/uninstall.ps1 | iex</code>
         <button class="copy" data-copy-from="uninstall-cmd">copier</button>
       </div>
-      <p style="margin-top:14px;margin-bottom:0"><code>_app.asar</code> redevient <code>app.asar</code> :
-         Discord redevient strictement d'origine.</p>
+      <p style="margin-top:14px;margin-bottom:0">Le loader et le raccourci Démarrer sont supprimés :
+         Phoenix redevient strictement d'origine.</p>
     </div>
     <div class="card">
       <span class="tag">Prérequis</span>
       <h3>Ce qu'il vous faut</h3>
-      <p>Discord installé (Stable, Canary, PTB ou Development) · Windows 10/11 ·
-         PowerShell ≥ 5.1 (intégré) <strong>ou</strong> Node.js ≥ 18 (CLI) <strong>ou</strong>
-         simplement <code>noxtcord.exe</code>.</p>
+      <p>Discord Phoenix installé (accès anticipé Nitro) · Windows 10/11 x64 ·
+         PowerShell ≥ 5.1 (intégré) <strong>ou</strong> simplement <code>noxtcord.exe</code>.
+         Node.js requis uniquement pour compiler le loader.</p>
       <p style="margin-bottom:0">Aucune donnée n'est envoyée : tout est installé localement.</p>
     </div>
   </div>
