@@ -19,7 +19,10 @@ uniquement de System32). NoxtiCord utilise donc une injection **classique et pro
 2. il crée le processus **en suspendu** (`CreateProcess` + `CREATE_SUSPENDED`) ;
 3. il écrit le chemin de `noxticord.dll` dans sa mémoire (`VirtualAllocEx`) et met
    `LoadLibraryW(noxticord.dll)` en file d'attente sur le thread principal
-   (`QueueUserAPC`) — l'APC est servi **avant le premier octet de code de Discord** ;
+   (`QueueUserAPC`) — l'APC est servi **avant le premier octet de code de Discord**,
+   ce qui permet au DLL d'appliquer `theme.json` (voir
+   [Paramètres et thèmes](#paramètres-et-thèmes)) avant que Phoenix n'interprète son
+   propre thème ;
 4. il reprend le processus et attend sa fin.
 
 **Aucun fichier Discord n'est modifié** : une mise à jour de Phoenix ne désinstalle rien,
@@ -27,7 +30,7 @@ et le désinstalleur ne touche qu'à `%LOCALAPPDATA%\Noxticord`.
 
 | Fichier                          | Rôle                                                        |
 | -------------------------------- | ----------------------------------------------------------- |
-| `bin/noxticord.dll`              | Loader natif (Rust) : journalise son chargement, crée les dossiers de données |
+| `bin/noxticord.dll`              | Loader natif (Rust) : journalise son chargement, applique `theme.json`, crée les dossiers de données |
 | `noxtcord.exe`                   | Lanceur + interface graphique (C#) : installe, injecte, désinstalle |
 | `%LOCALAPPDATA%\Noxticord\loader.log` | Preuve d'injection (ligne par lancement)              |
 | `%LOCALAPPDATA%\Noxticord\launcher.log` | Journal du lanceur (détection, injection, code de sortie) |
@@ -85,6 +88,57 @@ Options : `--no-kill` (ne ferme pas le lanceur en cours), `--no-relaunch`.
 > Ouvrir Phoenix avec son propre raccourci Discord le lance **sans** le loader : c'est
 > voulu, le choix vous appartient.
 
+## Paramètres et thèmes
+
+À chaque démarrage, le loader applique les réglages récupérés lors de la migration de
+l'ancienne version Electron, et journalise ce qui n'est pas reprenable (voir
+`[legacy]` dans `loader.log`).
+
+### Thème : `theme.json`
+
+Déposez un fichier `%LOCALAPPDATA%\Noxticord\settings\theme.json` :
+
+```json
+{
+  "name": "Mon theme",
+  "colors": {
+    "background-base-lowest": "#1a1a2eff",
+    "background-brand": "#94e0cfff",
+    "text-default": "#ffffffff"
+  }
+}
+```
+
+- **Format** : celui du fichier de thèmes embarqué de Phoenix — un jeton → une
+  couleur (`#rgb`, `#rgba`, `#rrggbb` ou `#rrggbbaa` acceptés, normalisés en
+  `#rrggbbaa`).
+- **Mécanisme** : Phoenix embarque ses 4 thèmes (dark, light, midnight, darker ;
+  3 828 couleurs) dans un JSON interne. Le DLL, chargé par l'APC **avant le premier
+  octet exécuté de Phoenix**, remplace les couleurs **en place** dans ce JSON —
+  format à longueur constante, aucune structure modifiée, **aucun fichier Discord
+  touché**, aucune signature d'instructions. Si une mise à jour change ce format,
+  le document n'est pas trouvé et Phoenix démarre normalement.
+- **Portée** : les jetons déclarés remplacent leur valeur dans les 4 thèmes.
+  Résultat dans `loader.log` :
+  `theme: JSON built-in patché … : N/M jetons, K couleurs remplacées`.
+- **Retour à l'apparence native** : supprimez `theme.json`.
+- **Liste des jetons** : `node scripts/delimit-theme-json.mjs --tokens` (ex.
+  `background-base-lowest`, `background-brand`, `text-default`, `text-muted`,
+  `border-subtle`).
+
+### Anciens réglages Electron / Vencord
+
+L'ancien payload appliquait des plugins et du CSS via un runtime JavaScript — Phoenix
+n'en a aucun. Le loader journalise à chaque lancement ce qui n'est **pas** reprenable
+(`loader.log` → `[legacy] anciens réglages Electron/Vencord non repris`) :
+
+| Ancien réglage                                    | État dans Phoenix                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Plugins Vencord (MessageLogger, FakeVoice, …)     | Non répliquables (pas de moteur JS) ; l'état migré reste dans `settings\settings.json`                  |
+| QuickCSS, `themeLinks`, `enabledThemes`           | Non répliquables (pas de moteur CSS) → utilisez `theme.json` (jetons natifs)                           |
+| Traduction française                              | Gérée nativement par Phoenix (langue du compte Discord)                                                |
+| Thème / apparence / accessibilité natifs          | Vos préférences Phoenix (`roaming_prefs.json`) ne sont **jamais** modifiées par NoxtiCord               |
+
 ## Développement / rebuild
 
 | Fichier                    | Rôle                                                                  |
@@ -123,6 +177,10 @@ Get-Content "$env:LOCALAPPDATA\Noxticord\launcher.log" -Tail 20
 
 - **`loader.log` contient une ligne** → le DLL est bien chargé dans le processus
   Phoenix (c'est la preuve d'injection : le journal est écrit *depuis* Phoenix) ;
+- **`loader.log` contient une ligne `theme: …`** → `theme.json` a été appliqué au
+  démarrage (absent de `theme.json` = pas de ligne, c'est normal) ;
+- **`[legacy] …`** → liste informative des anciens réglages Vencord non repris
+  (plugins, QuickCSS) — voir [Paramètres et thèmes](#paramètres-et-thèmes) ;
 - **`launcher.log` s'arrête à « APC LoadLibraryW en file d'attente »** → le processus
   n'a pas démarré, regardez le code d'erreur affiché ;
 - **« Discord Phoenix est déjà ouvert »** → fermez Phoenix avant de relancer.
@@ -199,12 +257,14 @@ Un rebuild du loader après une MAJ majeure : `node installer.mjs repair`.
 
 ## Limites et feuille de route
 
-Le socle (détection, installation, injection prouvée, journaux) est en place.
-Les **fonctionnalités** — thèmes, plugins, panneau de réglages dans Phoenix — demandent
-des hooks dans le rendu **GPUI** de Phoenix (signatures par build, comme font Sunbird et
-PhoeCord) : c'est la phase suivante, le `loader/` est le point d'accueil prévu pour ce
-code. L'ancien payload JavaScript (patch `app.asar`, thèmes CSS, Monaco) a été retiré :
-il n'a pas d'équivalent direct sans runtime JS.
+**Fait** : détection, installation, injection prouvée, journaux, migration des
+anciens réglages, **application du thème** (`theme.json`, patch mémoire réalisé avant
+le premier octet exécuté de Phoenix) et transparence sur ce qui n'est pas reprenable.
+
+**Impossible sans runtime JS** : les plugins Vencord et le QuickCSS — Phoenix
+n'exécute aucun JavaScript ni CSS tiers. Un éventuel panneau de réglages NoxtiCord
+dans Phoenix demanderait des hooks dans le rendu GPUI (signatures par build, comme
+Sunbird et PhoeCord) : le `loader/` reste le point d'accueil prévu pour ce code.
 
 ## Contenu du dépôt
 
@@ -218,6 +278,9 @@ il n'a pas d'équivalent direct sans runtime JS.
 | `Noxticord Installer.bat`                     | Double-clic → ouvre `noxtcord.exe`                    |
 | `scripts/build-loader.ps1`                    | Build du loader Rust → `bin/noxticord.dll`            |
 | `scripts/build-launcher.ps1`                  | Compile (et signe) `noxtcord.exe` avec le DLL embarqué |
+| `scripts/capture.ps1` / `capture-window.ps1`  | Capture d'écran / de fenêtre Discord (vérifications)  |
+| `scripts/delimit-theme-json.mjs`              | Localise le JSON de thèmes de Phoenix + liste des jetons (`--tokens`) |
+| `scripts/find-*.mjs` / `explore-*.mjs`          | Analyse du binaire Phoenix (thèmes, locale, prefs)    |
 | `.github/workflows/build-sign-launcher.yml`   | CI : loader + lanceur, signature SignPath             |
 
 ## Prérequis
